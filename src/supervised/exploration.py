@@ -63,7 +63,7 @@ def association_with_target(df: pd.DataFrame) -> pd.DataFrame:
     for col in FEATURES:
         sub = df[[col, TARGET]].dropna()
         v, p = cramers_v(sub[col].astype(str), sub[TARGET].astype(str))
-        rows.append({"Attribut": col, "V de Cramér": v, "p-valeur (χ²)": p})
+        rows.append({"Attribut": col, "V de Cramér": v, "p-value (χ²)": p})
     return (pd.DataFrame(rows).set_index("Attribut")
             .sort_values("V de Cramér", ascending=False))
 
