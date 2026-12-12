@@ -1,0 +1,20 @@
+\chapter{Organisation du code}
+\label{chap:code}
+
+Le code est organisé de la façon suivante :
+
+\begin{itemize}
+  \item \texttt{src/common/} : utilitaires partagés (chemins du projet,
+        graines aléatoires) ;
+  \item \texttt{src/supervised/} : chargement et préparation des données,
+        définition des modèles et protocole expérimental du problème~1 ;
+  \item \texttt{src/rl/} : MDP du Taxi, algorithmes Q-Iteration et
+        Q-Learning, évaluation des politiques du problème~2 ;
+  \item \texttt{scripts/} : points d'entrée (\texttt{run\_supervised.py},
+        \texttt{run\_rl.py}) qui produisent les résultats ;
+  \item \texttt{results/} : figures et tableaux générés, inclus dans ce
+        rapport.
+\end{itemize}
+
+Les instructions d'installation et d'exécution figurent dans le fichier
+\texttt{README.md}.

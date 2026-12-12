@@ -1,0 +1,116 @@
+\documentclass[11pt,a4paper]{report}
+
+% ------------------------------------------------------------------ %
+%  Encodage, langue, polices
+% ------------------------------------------------------------------ %
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ------------------------------------------------------------------ %
+%  Mise en page
+% ------------------------------------------------------------------ %
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small MTH2321 -- Mathématiques pour l'IA}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+
+% ------------------------------------------------------------------ %
+%  Mathématiques, figures, tableaux, algorithmes, code
+% ------------------------------------------------------------------ %
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{siunitx}
+\sisetup{locale=FR, separate-uncertainty=true}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\floatname{algorithm}{Algorithme}
+\usepackage{listings}
+
+\graphicspath{{../results/figures/}{logos/}}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black}\itshape,
+  stringstyle=\color{red!60!black},
+  numbers=left, numberstyle=\tiny\color{gray},
+  frame=single, breaklines=true, showstringspaces=false,
+  inputencoding=utf8, extendedchars=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ç}{{\c{c}}}1
+           {ê}{{\^e}}1 {ù}{{\`u}}1 {É}{{\'E}}1 {γ}{{$\gamma$}}1
+           {α}{{$\alpha$}}1 {ε}{{$\varepsilon$}}1
+}
+
+% ------------------------------------------------------------------ %
+%  Notations
+% ------------------------------------------------------------------ %
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Scal}{\mathcal{S}}
+\newcommand{\Acal}{\mathcal{A}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+% ------------------------------- Page de garde --------------------- %
+\begin{titlepage}
+  \centering
+  \begin{minipage}[c]{0.5\textwidth}
+    \raggedright\includegraphics[height=2.8cm]{logo_univ_lome}
+  \end{minipage}%
+  \begin{minipage}[c]{0.5\textwidth}
+    \raggedleft\includegraphics[height=1.9cm]{logo_utbm}
+  \end{minipage}
+  \vspace{1.5cm}
+
+  {\large Master EPL\par}
+  \vspace{2cm}
+  {\scshape\Large MTH2321 -- Mathématiques pour l'IA\par}
+  \vspace{1cm}
+  \rule{\linewidth}{0.5pt}\par\vspace{0.4cm}
+  {\Huge\bfseries Graded Homework\par}
+  \vspace{0.3cm}
+  {\Large Apprentissage supervisé et apprentissage par renforcement\par}
+  \vspace{0.2cm}
+  \rule{\linewidth}{0.5pt}\par
+  \vspace{2cm}
+  {\large\textbf{Équipe}\par}
+  \vspace{0.3cm}
+  {\large d'\textsc{Almeida} Ayité Hyacinthe Junior \\[0.2cm]
+          \textsc{Aregba-Tissou} Tchokoute Ulrich\par}
+  \vfill
+  {\large Enseignant : Fabrice \textsc{Lauri}\par}
+  \vspace{0.5cm}
+  {\large Année universitaire 2026--2027\par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% ------------------------------- Contenu --------------------------- %
+\input{sections/01_introduction}
+\input{sections/02_supervised}
+\input{sections/03_reinforcement}
+\input{sections/04_conclusion}
+
+\appendix
+\input{sections/A_code}
+
+\end{document}
