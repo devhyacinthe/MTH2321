@@ -1,0 +1,17 @@
+\begin{tabular}{llrcr}
+\toprule
+Comparaison & Métrique & Écart moyen & V / É / D & p-value (Wilcoxon) \\
+\midrule
+RL - DNN & Accuracy & 0.092 & 7 / 2 / 1 & 0.023 \\
+ & F1-macro & 0.003 & 5 / 2 / 3 & 1.000 \\
+ & Rappel S & -0.086 & 0 / 5 / 5 & 0.062 \\
+\midrule
+RL - Trivial & Accuracy & -0.015 & 1 / 6 / 3 & 0.625 \\
+ & F1-macro & 0.039 & 4 / 3 / 3 & 0.172 \\
+ & Rappel S & 0.057 & 4 / 6 / 0 & 0.125 \\
+\midrule
+DNN - Trivial & Accuracy & -0.108 & 1 / 1 / 8 & 0.020 \\
+ & F1-macro & 0.036 & 6 / 0 / 4 & 0.275 \\
+ & Rappel S & 0.143 & 7 / 3 / 0 & 0.016 \\
+\bottomrule
+\end{tabular}

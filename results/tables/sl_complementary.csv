@@ -1,0 +1,6 @@
+Modèle,Accuracy,F1-macro,Rappel S
+DNN fortement régularisé,0.731 ± 0.000,0.422 ± 0.000,0.000 ± 0.000
+Régression logistique pondérée,0.396 ± 0.115,0.347 ± 0.097,0.243 ± 0.118
+Classe majoritaire (3 classes),0.704 ± 0.000,0.275 ± 0.000,0.000 ± 0.000
+Régression logistique (3 classes),0.678 ± 0.076,0.301 ± 0.057,0.057 ± 0.074
+DNN (3 classes),0.648 ± 0.050,0.306 ± 0.033,0.100 ± 0.069

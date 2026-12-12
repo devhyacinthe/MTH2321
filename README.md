@@ -46,6 +46,11 @@ python -m scripts.run_supervised   # Problème 1
 python -m scripts.run_rl           # Problème 2
 ```
 
+## Notebook
+
+`MTH2321_Projet.ipynb` (à la racine) regroupe tout le travail, dans le même ordre que le rapport : il appelle
+les modules de `src/` et affiche les mêmes tableaux et figures, commentés. À ouvrir depuis la racine du projet.
+
 ## Rapport
 
 ```bash

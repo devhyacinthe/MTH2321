@@ -3,22 +3,634 @@
 
 \section{Présentation et exploration du jeu de données}
 \label{sec:sl-data}
-% Étape 1
+
+\subsection{Description}
+
+Le jeu de données \emph{Post-Operative Patient} décrit \num{90} patients en salle
+de réveil postopératoire. La tâche de classification consiste à prédire
+l'\textbf{orientation du patient} à la sortie de la salle de réveil (attribut
+\texttt{ADM-DECS}), parmi trois classes :
+\begin{itemize}
+  \item \textbf{A} : transfert vers un service d'hospitalisation générale ;
+  \item \textbf{S} : patient prêt à rentrer à domicile ;
+  \item \textbf{I} : transfert en unité de soins intensifs.
+\end{itemize}
+
+L'hypothermie étant une complication postopératoire importante, les huit
+attributs explicatifs portent essentiellement sur la température et les
+signes vitaux du patient :
+\begin{itemize}
+  \item \texttt{L-CORE} et \texttt{L-SURF} : température interne et de
+        surface (\emph{low}, \emph{mid}, \emph{high}) ;
+  \item \texttt{L-O2} : saturation en oxygène (\emph{poor}, \emph{fair},
+        \emph{good}, \emph{excellent}) ;
+  \item \texttt{L-BP} : dernière mesure de pression artérielle
+        (\emph{low}, \emph{mid}, \emph{high}) ;
+  \item \texttt{SURF-STBL}, \texttt{CORE-STBL} et \texttt{BP-STBL} :
+        stabilité de la température de surface, de la température interne et
+        de la pression artérielle (\emph{unstable}, \emph{mod-stable},
+        \emph{stable}) ;
+  \item \texttt{COMFORT} : confort ressenti par le patient, entier compris
+        entre 0 et 20.
+\end{itemize}
+
+Les sept premiers attributs sont des \textbf{variables catégorielles
+ordinales} : ce sont des mesures continues discrétisées par des seuils
+cliniques, et leurs modalités sont naturellement ordonnées. Nous avons
+conservé cet ordre lors du chargement, car il sera exploité à l'étape de
+préparation. On note au passage une incohérence dans la documentation
+d'origine : l'intervalle de la modalité \emph{mid} de \texttt{L-SURF} y est
+écrit \og $\geq 36{,}5$ et $\leq 35$ \fg{}, ce qui est vide. Il faut
+vraisemblablement lire $[35~;~36{,}5]$.
+
+Le fichier brut demande deux corrections au chargement : les valeurs
+manquantes y sont codées \og \texttt{?} \fg{}, et certaines étiquettes de
+classe contiennent des espaces parasites (\og \texttt{A~} \fg{} au lieu de
+\og \texttt{A} \fg{}). Sans ces corrections, ces étiquettes formeraient à tort
+une quatrième classe.
+
+\subsection{Statistiques descriptives}
+
+Le tableau~\ref{tab:sl-attributes} résume les attributs. Trois observations
+s'en dégagent :
+\begin{itemize}
+  \item \textbf{Seul l'attribut \texttt{COMFORT} présente des valeurs
+        manquantes} (3 patients sur 90).
+  \item \textbf{Certains attributs sont presque constants.}
+        \texttt{CORE-STBL} vaut \emph{stable} pour 83 patients sur 90.
+        \texttt{COMFORT}, bien que défini sur $\{0,\dots,20\}$, ne prend que
+        quatre valeurs (5, 7, 10 et 15), et vaut 10 pour 65 patients.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Résumé des attributs explicatifs.}
+  \label{tab:sl-attributes}
+  \small
+  \input{../results/tables/sl_attributes.tex}
+\end{table}
+
+\subsection{Distribution des classes}
+
+La figure~\ref{fig:sl-class-dist} met en évidence un \textbf{fort déséquilibre
+des classes}. La classe A représente \SI{71,1}{\percent} des patients et la
+classe S \SI{26,7}{\percent}. La classe I ne compte que \textbf{deux
+patients} (\SI{2,2}{\percent}), et l'un des deux fait partie des trois
+patients dont le \texttt{COMFORT} est manquant.
+
+Ce déséquilibre a deux conséquences directes :
+\begin{itemize}
+  \item un classifieur trivial qui prédit toujours A atteint déjà
+        \SI{71,1}{\percent} d'\emph{accuracy}. C'est la référence minimale que
+        tout modèle doit dépasser. L'\emph{accuracy} seule ne suffira donc pas
+        à évaluer les modèles : nous utiliserons aussi une métrique sensible
+        aux classes minoritaires (F1-macro) ;
+  \item la classe I est trop rare pour être apprise. Avec deux exemples,
+        elle peut être absente de l'ensemble d'entraînement ou de
+        l'ensemble de test. Son traitement est discuté à la
+        section~\ref{sec:sl-prep}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{sl_class_distribution}
+  \caption{Distribution des classes de la variable cible \texttt{ADM-DECS}.}
+  \label{fig:sl-class-dist}
+\end{figure}
+
+\subsection{Lien entre les attributs et la classe}
+
+La figure~\ref{fig:sl-attr-class} donne, pour chaque attribut, l'effectif de
+chaque modalité séparé par classe. Visuellement, \textbf{la proportion des
+classes A et S varie très peu d'une modalité à l'autre}. Aucun attribut ne
+semble séparer les classes.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{sl_attributes_by_class}
+  \caption{Effectif de chaque modalité, séparé par classe. Les nombres
+           indiquent l'effectif total de la modalité.}
+  \label{fig:sl-attr-class}
+\end{figure}
+
+Pour quantifier cette impression, nous avons calculé pour chaque attribut le
+\textbf{V de Cramér} avec la classe. Ce coefficient se déduit de la
+statistique du $\chi^2$ d'indépendance calculée sur la table de contingence
+attribut $\times$ classe :
+\begin{equation}
+  V = \sqrt{\frac{\chi^2}{n\,(\min(r, c) - 1)}} \in [0, 1],
+\end{equation}
+où $n$ est le nombre d'observations et $r$, $c$ les nombres de lignes et de
+colonnes de la table. $V = 0$ correspond à l'indépendance et $V = 1$ à une
+dépendance parfaite.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[c]{0.52\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{sl_association}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.46\linewidth}
+    \centering\footnotesize
+    \input{../results/tables/sl_association.tex}
+  \end{minipage}
+  \caption{Force de l'association entre chaque attribut et la classe
+           (V de Cramér) et p-value du test d'indépendance du $\chi^2$.}
+  \label{fig:sl-association}
+\end{figure}
+
+Les résultats (figure~\ref{fig:sl-association}) confirment l'impression
+visuelle :
+\begin{itemize}
+  \item \textbf{Toutes les associations sont très faibles}
+        ($V \leq 0{,}15$).
+  \item \textbf{Aucune n'est statistiquement significative}
+        (toutes les p-value sont supérieures à 0,36).
+  \item \textbf{Le cas de \texttt{SURF-STBL} est frappant.} Ses deux
+        modalités observées ont exactement la même répartition de classes
+        (32~A, 12~S, 1~I chacune), d'où $V = 0$ : cet attribut n'apporte
+        strictement aucune information sur la classe.
+\end{itemize}
+
+\subsection{Profils redondants et contradictoires}
+
+Les attributs étant tous discrets et peu nombreux, plusieurs patients
+partagent exactement le même profil. Nous avons donc regroupé les patients
+par profil identique (tableau~\ref{tab:sl-duplicates}).
+
+\begin{table}[H]
+  \centering
+  \caption{Analyse des profils identiques. Un profil est
+           \emph{contradictoire} si des patients de même profil ont des
+           classes différentes.}
+  \label{tab:sl-duplicates}
+  \input{../results/tables/sl_duplicates.tex}
+\end{table}
+
+Six profils sont \textbf{contradictoires} : des patients rigoureusement
+identiques du point de vue des attributs ont reçu des décisions différentes.
+Aucun modèle ne peut classer correctement tous ces patients. Même en
+prédisant pour chaque profil sa classe majoritaire, ce qui revient à
+apprendre les données par c\oe ur, l'\emph{accuracy} ne peut dépasser
+\SI{93,3}{\percent}, et ce \emph{sur les données d'entraînement elles-mêmes}.
+
+\subsection{Bilan de l'exploration}
+
+L'exploration montre que ce problème est \textbf{difficile par nature}, et
+non à cause du choix des modèles :
+\begin{enumerate}
+  \item \textbf{l'échantillon est très petit} (90 patients) ;
+  \item \textbf{les classes sont fortement déséquilibrées}, et la classe I
+        n'est quasiment pas représentée ;
+  \item \textbf{les attributs sont pauvres et peu informatifs} : ils sont
+        discrétisés, certains sont quasi constants, et tous sont très
+        faiblement associés à la classe ;
+  \item \textbf{les étiquettes sont bruitées} (profils contradictoires).
+        La décision médicale dépend vraisemblablement d'informations absentes
+        du jeu de données.
+\end{enumerate}
+Cela concorde avec la documentation d'origine, où le système à base de
+règles LERS n'atteint que \SI{48}{\percent} d'\emph{accuracy}. Il faudra donc
+interpréter les performances des modèles relativement au classifieur trivial
+(\SI{71,1}{\percent}) plutôt que dans l'absolu.
 
 \section{Préparation des données}
 \label{sec:sl-prep}
-% Étape 2
+
+La préparation enchaîne trois traitements : la gestion des valeurs
+manquantes, le traitement de la classe trop rare et l'encodage des attributs.
+Le tableau~\ref{tab:sl-preparation} montre leur effet sur les effectifs.
+
+\begin{table}[H]
+  \centering
+  \caption{Effectifs par classe après chaque étape de la préparation.}
+  \label{tab:sl-preparation}
+  \input{../results/tables/sl_preparation.tex}
+\end{table}
+
+\subsection{Valeurs manquantes}
+
+Seul l'attribut \texttt{COMFORT} comporte des valeurs manquantes, pour trois
+patients (\SI{3,3}{\percent} des données). Conformément à la suggestion de
+l'énoncé, nous \textbf{supprimons ces trois lignes}. Deux raisons justifient
+ce choix plutôt qu'une imputation :
+\begin{itemize}
+  \item la perte est faible (3 patients sur 90) ;
+  \item une imputation par le mode (\texttt{COMFORT}~$=10$) fabriquerait des
+        valeurs, certes plausibles puisque 65 patients sur 87 ont cette
+        valeur, mais non observées.
+\end{itemize}
+
+\subsection{Traitement de la classe I}
+
+L'un des deux patients de la classe I a un \texttt{COMFORT} manquant. Après
+suppression des lignes incomplètes, \textbf{la classe I ne compte plus qu'un
+seul patient}. Une classe à un seul exemple ne peut pas être exploitée :
+\begin{itemize}
+  \item placé dans l'ensemble d'entraînement, cet exemple ne peut pas être
+        évalué ;
+  \item placé dans l'ensemble de test, la classe n'a jamais été vue à
+        l'apprentissage et sera forcément mal classée ;
+\end{itemize}
+Nous appliquons donc une règle générale, et non un traitement au cas par cas :
+\textbf{toute classe comptant moins de deux patients est retirée}. Le jeu de
+données final contient \textbf{86 patients} : 62 de la classe A
+(\SI{72,1}{\percent}) et 24 de la classe S (\SI{27,9}{\percent}). Le nouveau
+classifieur trivial, qui prédit toujours A, atteint donc \SI{72,1}{\percent}.
+
+En pratique, le problème devient une classification à deux classes. Nous
+conservons néanmoins la formulation \emph{multi-classe} des modèles (sortie
+\emph{softmax} sur $K$ classes) : elle s'applique telle quelle pour
+$K = 2$, où elle équivaut à la régression logistique binaire, et elle
+s'étendrait sans modification à la classe I si l'on disposait de davantage de
+données.
+
+\subsection{Encodage des attributs}
+
+Les modèles utilisés (régression logistique et réseau de neurones) opèrent
+sur des vecteurs réels. Il faut donc encoder numériquement les sept attributs
+catégoriels. Nous avons retenu un \textbf{encodage ordinal} : chaque modalité
+est remplacée par son rang dans l'ordre naturel des modalités
+(tableau~\ref{tab:sl-encoding}). Le rang est calculé sur les modalités
+\emph{possibles} et non sur celles observées, pour que le codage ne dépende
+pas de l'échantillon. \texttt{COMFORT} conserve sa valeur entière.
+
+\begin{table}[H]
+  \centering
+  \caption{Encodage ordinal des attributs.}
+  \label{tab:sl-encoding}
+  \input{../results/tables/sl_encoding.tex}
+\end{table}
+
+Nous avons préféré cet encodage à l'encodage \emph{one-hot} pour deux
+raisons :
+\begin{enumerate}
+  \item \textbf{il respecte la nature des attributs.} Ce sont des mesures
+        continues discrétisées : une température \emph{high} est plus élevée
+        qu'une température \emph{mid}, elle-même plus élevée qu'une
+        température \emph{low}. L'encodage ordinal transmet cette information
+        au modèle, alors que l'encodage \emph{one-hot} la détruit en traitant
+        les modalités comme sans rapport entre elles ;
+  \item \textbf{il limite le nombre de variables.} L'encodage ordinal produit
+        8 variables. L'encodage \emph{one-hot} en produirait 23 (20 en
+        excluant les modalités jamais observées), pour seulement 60 exemples
+        d'entraînement. Le rapport entre le nombre de paramètres et le nombre
+        d'exemples, et donc le risque de surapprentissage, augmenterait
+        d'autant.
+\end{enumerate}
+Sa limite est qu'il suppose des écarts réguliers entre modalités successives,
+ce qui est une approximation raisonnable pour des niveaux à trois valeurs.
+
+\subsection{Standardisation}
+
+Les attributs encodés n'ont pas la même échelle : \texttt{COMFORT} varie entre
+5 et 15, les autres attributs entre 0 et 3. Nous les \textbf{standardisons}
+(moyenne nulle, variance unitaire), ce qui a deux effets :
+\begin{itemize}
+  \item la régularisation $\ell_2$ de la régression logistique pénalise alors
+        tous les coefficients de façon équitable ;
+  \item l'optimisation par descente de gradient du réseau de neurones est
+        mieux conditionnée.
+\end{itemize}
+Les paramètres de la standardisation (moyenne et écart-type) sont estimés sur
+le \textbf{seul ensemble d'entraînement}, puis appliqués à l'ensemble de
+test. Les estimer sur l'ensemble du jeu de données ferait fuiter de
+l'information du test vers l'apprentissage. La standardisation est donc
+intégrée aux modèles eux-mêmes (section~\ref{sec:sl-models}), et non
+appliquée une fois pour toutes ici.
+
+\subsection{Découpage apprentissage / test}
+
+Les données sont découpées en \SI{70}{\percent} pour l'apprentissage et
+\SI{30}{\percent} pour le test, avec \textbf{stratification} sur la classe :
+les deux ensembles conservent la proportion de patients S du jeu complet
+(tableau~\ref{tab:sl-split}). Sans stratification, un tirage malchanceux
+pourrait donner un ensemble de test presque dépourvu de patients S.
+
+\begin{table}[H]
+  \centering
+  \caption{Composition des ensembles d'apprentissage et de test (graine 0).}
+  \label{tab:sl-split}
+  \input{../results/tables/sl_split.tex}
+\end{table}
+
 
 \section{Modèles}
 \label{sec:sl-models}
-% Étape 3
+
+Les deux modèles comparés, ainsi que le classifieur trivial qui sert de
+référence, sont implémentés comme des \texttt{Pipeline} scikit-learn. La
+standardisation y est la première étape et elle est réajustée sur l'ensemble
+d'entraînement à chaque appel de \texttt{fit}. Dans ce qui suit,
+$\bm{x} \in \R^{d}$ ($d = 8$) désigne le vecteur standardisé des attributs
+d'un patient et $K$ le nombre de classes.
+
+\subsection{Classifieur trivial (référence)}
+
+Le classifieur trivial prédit toujours la classe majoritaire de l'ensemble
+d'entraînement, c'est-à-dire A. Il n'utilise aucun attribut. Un modèle qui ne
+fait pas mieux que lui n'a rien appris d'exploitable.
 
 \subsection{Régression logistique multi-classe}
 
+Comme le rappelle l'énoncé, la régression logistique applique une fonction
+sigmoïde à une régression linéaire. Pour deux classes :
+\begin{equation}
+  P(y = 1 \mid \bm{x}) = \sigma(\bm{w}^\top \bm{x} + b),
+  \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.
+\end{equation}
+Sa généralisation à $K$ classes (régression logistique \emph{multinomiale})
+associe à chaque classe $k$ un score linéaire
+$z_k = \bm{w}_k^\top \bm{x} + b_k$. Ces scores sont ensuite transformés en
+probabilités par la fonction \emph{softmax} :
+\begin{equation}
+  P(y = k \mid \bm{x}) = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}}.
+\end{equation}
+Pour $K = 2$, on retrouve la sigmoïde, car
+$\frac{e^{z_1}}{e^{z_0} + e^{z_1}} = \sigma(z_1 - z_0)$. Les deux
+formulations sont donc équivalentes dans notre cas.
+
+Les paramètres sont estimés en minimisant l'entropie croisée, c'est-à-dire la
+log-vraisemblance négative, à laquelle on ajoute une pénalité $\ell_2$ :
+\begin{equation}
+  \mathcal{L}(\bm{W}, \bm{b}) = -\sum_{i=1}^{n} \log P(y_i \mid \bm{x}_i)
+  + \frac{1}{2C} \lVert \bm{W} \rVert_2^2 ,
+\end{equation}
+avec $C = 1$ (valeur par défaut de scikit-learn).
+
 \subsection{Réseau de neurones profond (DNN)}
+
+Le DNN est un perceptron multicouche, implémenté en PyTorch et encapsulé dans
+une classe compatible avec scikit-learn (\texttt{DNNClassifier}). Son
+architecture est la suivante :
+\begin{equation}
+  \bm{x} \in \R^{8}
+  \xrightarrow{\text{Linéaire + ReLU + Dropout}} \R^{32}
+  \xrightarrow{\text{Linéaire + ReLU + Dropout}} \R^{16}
+  \xrightarrow{\text{Linéaire}} \R^{K}
+  \xrightarrow{\text{softmax}} P(y \mid \bm{x}).
+\end{equation}
+
+Le tableau suivant résume les choix d'entraînement :
+
+\begin{table}[H]
+  \centering
+  \caption{Hyperparamètres du DNN.}
+  \label{tab:sl-dnn-hyper}
+  \begin{tabular}{ll}
+    \toprule
+    Hyperparamètre & Valeur \\
+    \midrule
+    Couches cachées & 32 puis 16 neurones, activation ReLU \\
+    Régularisation & \emph{dropout} 0,2 et \emph{weight decay} (pénalité $\ell_2$) $10^{-3}$ \\
+    Optimiseur & Adam, taux d'apprentissage $10^{-2}$ \\
+    Durée & 300 époques, \emph{full batch} (60 exemples par pas) \\
+    Initialisation & PyTorch par défaut, graine = numéro de l'exécution \\
+    Nombre de paramètres & $8{\times}32{+}32 + 32{\times}16{+}16 + 16{\times}2{+}2 = 850$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Les hyperparamètres sont \textbf{fixés a priori}, à des valeurs usuelles
+pour un petit réseau.Une validation croisée imbriquée serait
+possible, mais elle reposerait sur des sous-ensembles d'une quarantaine de
+patients, trop petits pour être fiables. Une variante fortement régularisée
+est étudiée à la section~\ref{sec:sl-complementary}.
 
 \section{Protocole expérimental}
 \label{sec:sl-protocol}
 
+Pour chaque exécution $r = 1, \dots, 10$ :
+\begin{enumerate}
+  \item les 86 patients sont découpés en ensembles d'apprentissage (60) et de
+        test (26) de façon stratifiée, avec la graine $r$. \textbf{Chaque
+        exécution utilise donc un découpage différent} ;
+  \item les trois modèles sont entraînés sur \textbf{le même} ensemble
+        d'apprentissage et évalués sur \textbf{le même} ensemble de test,
+        comme le demande l'énoncé. La comparaison est donc
+        \emph{appariée} ;
+  \item la graine $r$ fixe aussi l'initialisation et le \emph{dropout} du
+        DNN. Les résultats sont entièrement reproductibles.
+\end{enumerate}
+
+
+Nous mesurons sur l'ensemble de test :
+\begin{itemize}
+  \item l'\textbf{accuracy}, c'est-à-dire la proportion de patients bien
+        classés ;
+  \item le \textbf{F1-macro}, moyenne non pondérée des scores F1 de chaque
+        classe.
+  \item le \textbf{rappel de la classe S}, c'est-à-dire la proportion des
+        patients rentrés à domicile qui sont effectivement identifiés comme
+        tels.
+\end{itemize}
+Nous relevons aussi l'accuracy sur l'ensemble d'\emph{apprentissage}, pour
+diagnostiquer le surapprentissage, ainsi que le temps d'entraînement.
+PyTorch est limité à un seul thread, plus rapide sur un réseau aussi petit.
+
+Pour comparer deux modèles, nous utilisons le \textbf{test des rangs signés
+de Wilcoxon} sur les 10 différences appariées. Ce test non paramétrique ne
+suppose pas la normalité des scores, hypothèse invérifiable avec 10 mesures.
+
 \section{Résultats et discussion}
 \label{sec:sl-results}
+
+\subsection{Performances sur les 10 exécutions}
+
+Le tableau~\ref{tab:sl-summary} donne la moyenne et l'écart-type de chaque
+métrique sur les 10 exécutions. Le détail exécution par exécution figure
+dans le tableau~\ref{tab:sl-runs} et la figure~\ref{fig:sl-runs}.
+
+\begin{table}[H]
+  \centering
+  \caption{Performances moyennes $\pm$ écart-type sur les 10 exécutions
+           (métriques sur l'ensemble de test, sauf mention contraire).}
+  \label{tab:sl-summary}
+  \resizebox{\linewidth}{!}{\input{../results/tables/sl_summary.tex}}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Accuracy (gauche) et F1-macro (droite) sur l'ensemble de test,
+           pour chacune des 10 exécutions.}
+  \label{tab:sl-runs}
+  \footnotesize
+  \begin{minipage}{0.49\linewidth}
+    \centering
+    \resizebox{\linewidth}{!}{\input{../results/tables/sl_runs_accuracy.tex}}
+  \end{minipage}\hfill
+  \begin{minipage}{0.49\linewidth}
+    \centering
+    \resizebox{\linewidth}{!}{\input{../results/tables/sl_runs_f1.tex}}
+  \end{minipage}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{sl_runs}
+  \caption{Accuracy et F1-macro de chaque modèle à chaque exécution. Le
+           classifieur trivial est représenté en pointillés.}
+  \label{fig:sl-runs}
+\end{figure}
+
+Le tableau~\ref{tab:sl-paired} compare les modèles deux à deux, exécution
+par exécution. RL désigne la régression logistique et Trivial le
+classifieur trivial. La colonne V\,/\,É\,/\,D donne le nombre d'exécutions
+où le premier modèle fait mieux que le second, aussi bien, ou moins bien.
+
+\begin{table}[H]
+  \centering
+  \caption{Comparaisons appariées sur les 10 exécutions : écart moyen,
+           victoires / égalités / défaites et p-value du test de Wilcoxon.}
+  \label{tab:sl-paired}
+  \input{../results/tables/sl_paired.tex}
+\end{table}
+
+\subsection{Quelle technique est la meilleure ?}
+
+\textbf{La régression logistique est la meilleure des deux techniques.}
+\begin{itemize}
+  \item \textbf{En accuracy, elle domine nettement le DNN} :
+        \SI{71,5}{\percent} contre \SI{62,3}{\percent}. Elle gagne 7
+        exécutions sur 10, en perd une seule, et l'écart est significatif
+        ($p = 0{,}023$).
+  \item \textbf{En F1-macro, les deux modèles sont à égalité}
+        (0,461 contre 0,458, $p = 1$).
+  \item \textbf{Elle est près de 3 fois plus stable} : l'écart-type de son
+        accuracy est de 4,1 points, contre 11,1 pour le DNN.
+  \item \textbf{Elle s'entraîne environ 100 fois plus vite} (de l'ordre de
+        \SI{10}{\milli\second} contre une seconde environ).
+\end{itemize}
+
+\textbf{Ce résultat doit cependant être relativisé.} Aucun des deux modèles
+ne fait mieux que le classifieur trivial en accuracy :
+\begin{itemize}
+  \item la régression logistique fait jeu égal avec lui (écart de
+        $-1{,}5$ point, non significatif, $p = 0{,}63$) ;
+  \item le DNN fait significativement moins bien ($-10{,}8$ points,
+        $p = 0{,}020$).
+\end{itemize}
+Leur léger avantage en F1-macro (environ $+0{,}04$) n'est pas significatif
+non plus. La régression logistique gagne donc la comparaison parce qu'elle
+\emph{se trompe moins}, et non parce qu'elle \emph{apprend mieux} : en
+pratique, elle se comporte presque comme le classifieur trivial.
+
+\subsection{Explication des résultats}
+
+\paragraph{1. Les données ne contiennent quasiment pas de signal.}
+L'exploration (section~\ref{sec:sl-data}) l'avait annoncé : tous les attributs
+sont très faiblement liés à la classe ($V \leq 0{,}15$), et des patients
+identiques ont des issues différentes. Aucune frontière de décision, linéaire
+ou non, ne sépare correctement A et S. Les matrices de confusion cumulées sur
+les 10 exécutions (figure~\ref{fig:sl-confusion}) le confirment :
+\begin{itemize}
+  \item la régression logistique prédit A pour 248 patients de test sur 260 ;
+  \item elle n'identifie que 4 des 70 patients S.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\linewidth]{sl_confusion}
+  \caption{Matrices de confusion cumulées sur les 10 exécutions
+           (260 prédictions par modèle).}
+  \label{fig:sl-confusion}
+\end{figure}
+
+\paragraph{2. La régression logistique sous-apprend, mais c'est la bonne
+attitude.} Avec 9 paramètres, la régression logistique n'atteint que
+\SI{74,0}{\percent} d'accuracy \emph{sur l'ensemble d'entraînement}, à peine
+plus que le classifieur trivial (\SI{71,7}{\percent}). Le modèle ne peut pas
+mémoriser les données, et les relations linéaires qu'il pourrait exploiter
+sont trop faibles : les coefficients appris restent petits et la prédiction
+retombe presque toujours sur la classe majoritaire. C'est un modèle à
+\textbf{biais élevé et variance faible}. Comme il n'y a pas de signal à
+capturer, ce biais ne coûte presque rien et la faible variance lui assure des
+résultats stables.
+
+\paragraph{3. Le DNN surapprend massivement.} Avec 850 paramètres pour 60
+exemples, le DNN a largement de quoi mémoriser l'ensemble d'entraînement :
+\begin{itemize}
+  \item il atteint \SI{94,8}{\percent} d'accuracy en entraînement, mais
+        seulement \SI{62,3}{\percent} en test, soit un écart de 32 points ;
+  \item ses courbes d'apprentissage (figure~\ref{fig:sl-learning-curve})
+        montrent le scénario typique du surapprentissage. La perte de test
+        est minimale dès la \textbf{5\textsuperscript{e} époque}, puis
+        augmente sans cesse, alors que la perte d'entraînement tend vers 0.
+\end{itemize}
+Le réseau apprend le \emph{bruit} propre à chaque découpage, notamment les
+profils contradictoires, et non une règle générale. C'est un modèle à
+\textbf{biais faible et variance élevée}, d'où un écart-type de 11 points
+d'une exécution à l'autre.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{sl_dnn_learning_curve}
+  \caption{Pertes d'entraînement et de test du DNN au fil des époques
+           (moyenne $\pm$ écart-type sur les 10 exécutions).}
+  \label{fig:sl-learning-curve}
+\end{figure}
+
+
+\subsection{Analyses complémentaires}
+\label{sec:sl-complementary}
+
+Trois variantes, évaluées avec le même protocole
+(tableau~\ref{tab:sl-complementary}), confirment cette interprétation.
+
+\begin{table}[H]
+  \centering
+  \caption{Variantes complémentaires (moyenne $\pm$ écart-type sur 10
+           exécutions).}
+  \label{tab:sl-complementary}
+  \input{../results/tables/sl_complementary.tex}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{DNN fortement régularisé} (une seule couche cachée de 8
+        neurones, \emph{dropout} 0,5, \emph{weight decay} 0,1, 100 époques).
+        Empêché de mémoriser, le DNN devient \emph{exactement} le
+        classifieur trivial : il prédit A pour tous les patients, à toutes
+        les exécutions. Un DNN ne peut donc dépasser la référence qu'en
+        surapprenant. Il n'existe pas de structure non linéaire cachée que sa
+        plus grande expressivité permettrait d'exploiter.
+  \item \textbf{Régression logistique pondérée}
+        (\texttt{class\_weight="balanced"}), qui pénalise davantage les
+        erreurs sur la classe minoritaire S. Le modèle prédit alors S pour
+        \SI{46,5}{\percent} des patients, mais n'en retrouve que
+        \SI{24,3}{\percent} : un tirage au hasard à la même fréquence ferait
+        mieux. Son accuracy chute à \SI{39,6}{\percent}. Forcer le modèle à
+        prédire S ne révèle aucun signal : la direction apprise sur
+        l'ensemble d'entraînement ne se généralise pas.
+  \item \textbf{Problème à trois classes} (\texttt{COMFORT} imputé, la classe
+        I garde ses deux patients). La conclusion est la même : la régression
+        logistique et le DNN restent sous le classifieur trivial. Le seul
+        patient I de chaque ensemble de test n'est jamais correctement
+        classé, ni par l'un ni par l'autre (0 sur 10). Le F1-macro chute vers
+        0,30, car le F1 de la classe I est toujours nul. Cela justifie a
+        posteriori le retrait de cette classe (section~\ref{sec:sl-prep}).
+\end{itemize}
+
+\subsection{Conclusion du problème 1}
+
+Sur ce jeu de données, la \textbf{régression logistique est préférable au
+DNN}, pour trois raisons :
+\begin{itemize}
+  \item elle est significativement plus précise ;
+  \item elle est plus stable d'une exécution à l'autre ;
+  \item elle s'entraîne cent fois plus vite.
+\end{itemize}
+L'explication ne tient pas aux algorithmes eux-mêmes mais aux
+\textbf{données} : très peu d'exemples, des attributs discrets et presque
+non informatifs, et des étiquettes bruitées. Dans ces conditions, la plus
+grande capacité du DNN ne peut servir qu'à mémoriser le bruit. Le modèle le
+plus simple, celui dont la variance est la plus faible, l'emporte. C'est une
+illustration concrète du compromis biais-variance.
+
+Aucun des deux modèles ne bat toutefois le classifieur trivial. Pour
+progresser, il faudrait d'autres données, et non un autre modèle :
+\begin{itemize}
+  \item davantage de patients ;
+  \item les mesures continues plutôt que leurs versions discrétisées ;
+  \item d'autres variables cliniques, qui expliquent vraisemblablement les
+        décisions contradictoires observées.
+\end{itemize}

@@ -1,0 +1,10 @@
+Comparaison,Métrique,Écart moyen,V / É / D,p-valeur (Wilcoxon)
+RL - DNN,Accuracy,0.09230769230769229,7 / 2 / 1,0.0234375
+RL - DNN,F1-macro,0.0030173455349766175,5 / 2 / 3,1.0
+RL - DNN,Rappel S,-0.08571428571428572,0 / 5 / 5,0.0625
+RL - Trivial,Accuracy,-0.015384615384615363,1 / 6 / 3,0.625
+RL - Trivial,F1-macro,0.0389544112218531,4 / 3 / 3,0.171875
+RL - Trivial,Rappel S,0.05714285714285714,4 / 6 / 0,0.125
+DNN - Trivial,Accuracy,-0.10769230769230764,1 / 1 / 8,0.01953125
+DNN - Trivial,F1-macro,0.035937065686876477,6 / 0 / 4,0.275390625
+DNN - Trivial,Rappel S,0.14285714285714285,7 / 3 / 0,0.015625

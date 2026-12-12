@@ -1,0 +1,9 @@
+Attribut,Codage
+L-CORE,"low=0, mid=1, high=2"
+L-SURF,"low=0, mid=1, high=2"
+L-O2,"poor=0, fair=1, good=2, excellent=3"
+L-BP,"low=0, mid=1, high=2"
+SURF-STBL,"unstable=0, mod-stable=1, stable=2"
+CORE-STBL,"unstable=0, mod-stable=1, stable=2"
+BP-STBL,"unstable=0, mod-stable=1, stable=2"
+COMFORT,valeur entière conservée

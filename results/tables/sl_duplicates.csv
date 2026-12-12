@@ -1,0 +1,8 @@
+Indicateur,Valeur
+Patients,90
+Profils distincts,74
+Patients partageant leur profil,27
+Profils contradictoires,6
+Patients dans un profil contradictoire,14
+Accuracy maximale atteignable (%),93.33333333333333
+Accuracy classe majoritaire (%),71.11111111111111
