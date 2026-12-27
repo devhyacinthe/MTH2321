@@ -23,6 +23,7 @@ Ce dépôt contient le code Python et le rapport LaTeX du devoir noté, composé
 │   ├── supervised/       # Problème 1 : données, modèles, protocole expérimental
 │   └── rl/               # Problème 2 : MDP Taxi, Q-Iteration, Q-Learning, évaluation
 ├── scripts/              # points d'entrée exécutables
+├── tests/                # tests automatiques (pytest)
 ├── results/
 │   ├── figures/          # figures générées (incluses dans le rapport)
 │   └── tables/           # tableaux générés (.csv / .tex)
@@ -44,6 +45,7 @@ Les commandes sont à lancer depuis la racine du projet :
 ```bash
 python -m scripts.run_supervised   # Problème 1
 python -m scripts.run_rl           # Problème 2
+python -m pytest                   # tests du MDP Taxi
 ```
 
 ## Notebook

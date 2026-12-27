@@ -1,0 +1,9 @@
+Grandeur,Valeur
+"États (x, y, p, d)",5 × 5 × 5 × 4 = 500
+États initiaux,300
+États non terminaux atteignables,400
+États atteints en fin d'épisode,4
+États jamais atteints,96
+Actions,6
+"Couples (état, action)",3000
+Horizon (troncature),200 pas

@@ -46,7 +46,8 @@ def set_seed(seed: int) -> None:
 # --------------------------------------------------------------------------- #
 # L'ordre compte : « $ » est échappé avant l'insertion de formules mathématiques.
 _LATEX_SPECIAL = {"&": r"\&", "%": r"\%", "_": r"\_", "#": r"\#", "$": r"\$",
-                  "χ²": r"$\chi^2$", "±": r"$\pm$"}
+                  "χ²": r"$\chi^2$", "±": r"$\pm$",
+                  "×": r"$\times$"}
 
 
 def _latex_escape(value) -> str:

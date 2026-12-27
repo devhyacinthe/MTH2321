@@ -3,7 +3,179 @@
 
 \section{Formalisation du problème du Taxi en MDP}
 \label{sec:rl-mdp}
-% Étape 4
+
+\subsection{L'environnement}
+
+Un taxi circule dans une ville représentée par une grille $5 \times 5$
+(figure~\ref{fig:rl-map}). Certaines cases voisines sont séparées par des murs
+que le taxi ne peut pas franchir. Quatre cases sont des stations, notées R, G,
+Y et B. Au début d'un épisode, un passager attend à l'une des stations et
+souhaite se rendre à une autre. Le taxi doit aller le chercher, le prendre à
+bord, le conduire jusqu'à sa destination et l'y déposer.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\textwidth]{rl_taxi_map}
+  \caption{Carte du Taxi (identique à Taxi-v3 de Gymnasium). Les traits épais
+    sont des murs. L'état représenté est celui de la figure de l'énoncé : le
+    passager attend en Y et veut aller en G, le taxi est en $(x, y) = (2, 1)$.}
+  \label{fig:rl-map}
+\end{figure}
+
+\subsection{Le processus de décision markovien}
+
+Le problème est un processus de décision markovien (MDP) fini
+$(\Scal, \Acal, T, R, \gamma)$.
+
+\paragraph{États.} Comme le propose l'énoncé, un état est un quadruplet
+\[
+  s = (x, y, p, d) \in \Scal = \{0,\dots,4\}^2 \times
+      \{\mathrm{R}, \mathrm{G}, \mathrm{Y}, \mathrm{B}, \mathrm{Taxi}\} \times
+      \{\mathrm{R}, \mathrm{G}, \mathrm{Y}, \mathrm{B}\},
+\]
+où $(x, y)$ est la position du taxi (ligne, colonne), $p$ la position du
+passager (une station, ou à bord du taxi) et $d$ sa destination. On obtient
+$|\Scal| = 5 \times 5 \times 5 \times 4 = 500$ états. Chacun est codé par un
+entier de 0 à 499 :
+\[
+  \mathrm{code}(x, y, p, d) = \big((5x + y) \cdot 5 + p\big) \cdot 4 + d .
+\]
+Cet état est bien \emph{markovien} : il contient toute l'information utile à
+la décision, et l'historique n'apporte rien de plus.
+
+\paragraph{Actions.} $\Acal = \{\text{Sud}, \text{Nord}, \text{Est},
+\text{Ouest}, \text{Prendre}, \text{Déposer}\}$, soit $|\Acal| = 6$ actions,
+disponibles dans tous les états.
+
+\paragraph{Transitions.} Le MDP est \emph{déterministe} : chaque couple
+$(s, a)$ conduit à un unique état suivant $s' = f(s, a)$, soit
+$T(s' \mid s, a) = \mathbf{1}[s' = f(s, a)]$.
+\begin{itemize}
+  \item Un déplacement change la position du taxi d'une case, sauf contre un
+        mur ou un bord de la grille : le taxi reste alors sur place.
+  \item \emph{Prendre} fait monter le passager si le taxi est sur sa station.
+        Sinon, l'état ne change pas.
+  \item \emph{Déposer} fait descendre le passager s'il est à bord et que le
+        taxi est sur une station. Sinon, l'état ne change pas.
+\end{itemize}
+
+\paragraph{Récompenses.} Le tableau~\ref{tab:rl-rewards} donne la récompense
+$R(s, a)$ de chaque cas.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{llr}
+    \toprule
+    Action & Situation & $R(s, a)$ \\
+    \midrule
+    Déplacement & toujours (même contre un mur) & $-1$ \\
+    \midrule
+    \multirow{2}{*}{Prendre} & taxi sur la station du passager & $-1$ \\
+                             & sinon (illégal)                 & $-10$ \\
+    \midrule
+    \multirow{3}{*}{Déposer} & passager à bord, taxi sur la destination
+                               (\textbf{fin de l'épisode}) & $+20$ \\
+                             & passager à bord, taxi sur une autre station & $-1$ \\
+                             & sinon (illégal) & $-10$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Fonction de récompense.}
+  \label{tab:rl-rewards}
+\end{table}
+
+L'énoncé ne précise pas si déposer le passager à une station \emph{autre} que
+sa destination est légal. Nous suivons Taxi-v3, auquel l'énoncé renvoie : ce
+dépôt est légal et coûte $-1$, et le passager attend alors à cette station.
+Ce choix n'a pas d'effet sur la politique optimale, qui ne fait jamais ce
+détour inutile.
+
+\paragraph{Fin d'épisode et horizon.} L'épisode se \emph{termine} au dépôt
+réussi : les quatre états où le passager est arrivé ($p = d$, taxi en $d$)
+sont absorbants. Il est \emph{tronqué} après 200 pas. Cette troncature est une
+limite de simulation et non une propriété de l'état : le temps écoulé ne fait
+pas partie de $s$. Nous traitons donc le problème comme un MDP actualisé, de
+facteur $\gamma \in [0, 1[$. Une bonne politique termine en une vingtaine de
+pas au plus, si bien que la limite de 200 pas ne la contraint jamais. Pour
+Q-Learning, un épisode tronqué n'est donc \emph{pas} traité comme terminal
+(section~\ref{sec:rl-qlearn}).
+
+\paragraph{Objectif.} On cherche une politique $\pi : \Scal \to \Acal$ qui
+maximise l'espérance du retour actualisé
+$G_t = \sum_{k \ge 0} \gamma^k r_{t+k+1}$. Sa fonction de valeur
+action-état optimale $Q^*$ vérifie l'équation d'optimalité de Bellman, qui
+s'écrit ici sans espérance puisque le MDP est déterministe :
+\begin{equation}
+  Q^*(s, a) = R(s, a) + \gamma \, \big(1 - \mathrm{fin}(s, a)\big)
+              \max_{a' \in \Acal} Q^*\big(f(s, a), a'\big),
+  \label{eq:rl-bellman}
+\end{equation}
+où $\mathrm{fin}(s, a) = 1$ si la transition termine l'épisode. Une
+politique optimale est gloutonne par rapport à $Q^*$ :
+$\pi^*(s) \in \argmax_a Q^*(s, a)$. Q-Iteration résout~\eqref{eq:rl-bellman}
+avec le modèle ; Q-Learning l'approche par l'expérience seule.
+
+Pour comparer les politiques, l'énoncé demande le \emph{retour non actualisé}
+(somme des récompenses d'un épisode). Les politiques sont toujours évaluées
+ainsi, quel que soit le $\gamma$ utilisé pour les apprendre.
+
+\paragraph{Distribution initiale.} Le taxi part d'une case quelconque, le
+passager d'une station et la destination est une autre station, tirés
+uniformément : $25 \times 4 \times 3 = 300$ états initiaux.
+
+\subsection{Implémentation et vérification}
+
+Plutôt que de dépendre de Gymnasium, nous implémentons le MDP nous-mêmes dans
+\texttt{src/rl/taxi\_mdp.py} :
+\begin{itemize}
+  \item la carte est décrite par le même texte que dans Taxi-v3 (\og | \fg{}
+        pour un mur, \og : \fg{} pour un passage) ;
+  \item la fonction \texttt{transition(s, a)} applique les règles
+        ci-dessus et renvoie $(s', r, \mathrm{fin})$ ;
+  \item \texttt{make\_mdp()} l'évalue sur les $500 \times 6 = 3000$ couples
+        et range le résultat dans trois tableaux $500 \times 6$ (état suivant,
+        récompense, fin d'épisode) : c'est le \emph{modèle} qu'utilisera
+        Q-Iteration ;
+  \item la classe \texttt{TaxiEnv} simule les épisodes (\texttt{reset},
+        \texttt{step}, troncature à 200 pas) : Q-Learning n'accède au
+        problème qu'à travers elle.
+\end{itemize}
+
+Vingt tests automatiques (\texttt{tests/test\_taxi\_mdp.py}) vérifient le
+codage des états, chaque mur, toutes les règles de récompense, la troncature,
+et un épisode optimal écrit à la main (de R vers G : 10 actions, retour
+$-9 + 20 = 11$). Un parcours en largeur depuis les 300 états initiaux
+complète la description (tableau~\ref{tab:rl-mdp-summary}) : seuls 400
+états non terminaux sont atteignables. Les 96 états restants (passager à sa
+destination, taxi ailleurs) ne sont jamais visités.
+
+\begin{table}[H]
+  \centering
+  \input{../results/tables/rl_mdp_summary.tex}
+  \caption{Taille du MDP.}
+  \label{tab:rl-mdp-summary}
+\end{table}
+
+\subsection{Politique de référence : la politique aléatoire}
+
+Pour situer les politiques apprises, nous évaluons la politique qui choisit
+une action uniformément au hasard. Elle est jouée 10 fois depuis chacun des
+300 états initiaux (tableau~\ref{tab:rl-random}).
+
+\begin{table}[H]
+  \centering
+  \input{../results/tables/rl_random_policy.tex}
+  \caption{Politique aléatoire, 3000 épisodes.}
+  \label{tab:rl-random}
+\end{table}
+
+La politique aléatoire ne livre le passager que dans 4~\% des épisodes ; les
+autres sont tronqués à 200 pas. Son retour moyen, environ $-770$, s'explique
+simplement : à chaque pas, une action sur trois est \emph{Prendre} ou
+\emph{Déposer}, presque toujours illégale ($-10$). La récompense moyenne
+attendue est donc proche de $\tfrac{4}{6}(-1) + \tfrac{2}{6}(-10) = -4$ par
+pas, soit environ $-800$ sur 200 pas (mesuré : $-3{,}9$ par pas). À
+l'opposé, un trajet optimal coûte au plus une vingtaine de pas : les
+politiques apprises devraient donc atteindre un retour positif.
 
 \section{Q-Iteration}
 \label{sec:rl-qiter}
